@@ -30,11 +30,18 @@ public class Main {
             // Extract redirection operators if they exist (looping backwards to safely remove elements)
             String stdoutFile = null;
             String stderrFile = null;
+            boolean appendStdout = false;
             
             for (int i = parsedArgs.size() - 2; i >= 0; i--) {
                 String arg = parsedArgs.get(i);
                 if (arg.equals(">") || arg.equals("1>")) {
                     stdoutFile = parsedArgs.get(i + 1);
+                    appendStdout = false;
+                    parsedArgs.remove(i + 1);
+                    parsedArgs.remove(i);
+                } else if (arg.equals(">>") || arg.equals("1>>")) {
+                    stdoutFile = parsedArgs.get(i + 1);
+                    appendStdout = true;
                     parsedArgs.remove(i + 1);
                     parsedArgs.remove(i);
                 } else if (arg.equals("2>")) {
@@ -51,7 +58,8 @@ public class Main {
             if (stdoutFile != null) {
                 File f = new File(stdoutFile);
                 if (f.getParentFile() != null) f.getParentFile().mkdirs();
-                out = new PrintStream(new FileOutputStream(f));
+                // Pass the append flag to FileOutputStream
+                out = new PrintStream(new FileOutputStream(f, appendStdout));
             }
             if (stderrFile != null) {
                 File f = new File(stderrFile);
@@ -122,9 +130,13 @@ public class Main {
                             ProcessBuilder pb = new ProcessBuilder(parsedArgs);
                             pb.directory(new File(System.getProperty("user.dir")));
                             
-                            // Handle explicit standard output redirection
+                            // Handle explicit standard output redirection (overwrite vs append)
                             if (stdoutFile != null) {
-                                pb.redirectOutput(new File(stdoutFile));
+                                if (appendStdout) {
+                                    pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(stdoutFile)));
+                                } else {
+                                    pb.redirectOutput(new File(stdoutFile));
+                                }
                             } else {
                                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                             }
