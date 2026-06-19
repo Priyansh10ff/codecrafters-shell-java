@@ -31,6 +31,7 @@ public class Main {
             String stdoutFile = null;
             String stderrFile = null;
             boolean appendStdout = false;
+            boolean appendStderr = false;
             
             for (int i = parsedArgs.size() - 2; i >= 0; i--) {
                 String arg = parsedArgs.get(i);
@@ -46,6 +47,12 @@ public class Main {
                     parsedArgs.remove(i);
                 } else if (arg.equals("2>")) {
                     stderrFile = parsedArgs.get(i + 1);
+                    appendStderr = false;
+                    parsedArgs.remove(i + 1);
+                    parsedArgs.remove(i);
+                } else if (arg.equals("2>>")) {
+                    stderrFile = parsedArgs.get(i + 1);
+                    appendStderr = true;
                     parsedArgs.remove(i + 1);
                     parsedArgs.remove(i);
                 }
@@ -64,7 +71,8 @@ public class Main {
             if (stderrFile != null) {
                 File f = new File(stderrFile);
                 if (f.getParentFile() != null) f.getParentFile().mkdirs();
-                err = new PrintStream(new FileOutputStream(f));
+                // Pass the append flag to FileOutputStream
+                err = new PrintStream(new FileOutputStream(f, appendStderr));
             }
 
             try {
@@ -141,9 +149,13 @@ public class Main {
                                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                             }
                             
-                            // Handle explicit standard error redirection
+                            // Handle explicit standard error redirection (overwrite vs append)
                             if (stderrFile != null) {
-                                pb.redirectError(new File(stderrFile));
+                                if (appendStderr) {
+                                    pb.redirectError(ProcessBuilder.Redirect.appendTo(new File(stderrFile)));
+                                } else {
+                                    pb.redirectError(new File(stderrFile));
+                                }
                             } else {
                                 pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                             }
