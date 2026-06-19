@@ -6,8 +6,8 @@ public class Main {
     public static void main(String[] args) throws Exception {
 
         Scanner sc = new Scanner(System.in);
-        // Added "pwd" to the list of known builtins
-        Set<String> builtins = Set.of("echo", "exit", "type", "pwd");
+        // Added "cd" to the list of known builtins
+        Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd");
 
         while (true) {
             System.out.print("$ ");
@@ -23,10 +23,23 @@ public class Main {
             } 
             // 3. Handle pwd command
             else if (input.equals("pwd")) {
-                // System.getProperty("user.dir") retrieves the current working directory
                 System.out.println(System.getProperty("user.dir"));
             }
-            // 4. Handle type command
+            // 4. Handle cd command
+            else if (input.startsWith("cd ")) {
+                String path = input.substring(3).trim();
+                File newDir = new File(path);
+
+                // Check if the path exists and is actually a directory
+                if (newDir.exists() && newDir.isDirectory()) {
+                    // Update our shell's state
+                    System.setProperty("user.dir", newDir.getAbsolutePath());
+                } else {
+                    // Print exact error message requested by the tests
+                    System.out.println("cd: " + path + ": No such file or directory");
+                }
+            }
+            // 5. Handle type command
             else if (input.startsWith("type ")) {
                 String command = input.substring(5);
 
@@ -42,7 +55,7 @@ public class Main {
                     System.out.println(command + ": not found");
                 }
             }
-            // 5. Handle external programs and unknown commands
+            // 6. Handle external programs and unknown commands
             else {
                 // Split the input into the command and its arguments
                 String[] parts = input.split(" ");
@@ -52,9 +65,11 @@ public class Main {
                 
                 if (execPath != null) {
                     try {
-                        // Pass 'parts' directly to ProcessBuilder.
-                        // This keeps Arg #0 exactly as the user typed it (e.g., custom_exe).
                         ProcessBuilder pb = new ProcessBuilder(parts);
+                        
+                        // CRITICAL: Ensure external programs run in our current tracked directory!
+                        pb.directory(new File(System.getProperty("user.dir")));
+                        
                         pb.inheritIO(); 
                         
                         Process process = pb.start();
