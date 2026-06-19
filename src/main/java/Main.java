@@ -6,18 +6,21 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Scanner;
 import java.util.Set;
 
 public class Main {
     public static void main(String[] args) throws Exception {
 
-        Scanner sc = new Scanner(System.in);
         Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd");
 
         while (true) {
             System.out.print("$ ");
-            String input = sc.nextLine();
+            System.out.flush(); // Crucial: ensure the prompt is printed before reading bytes
+            
+            String input = readLineWithAutocomplete();
+            if (input == null) {
+                break; // EOF
+            }
 
             // 1. Parse the input string into a list of arguments, respecting quotes and escapes
             List<String> parsedArgs = parseInput(input);
@@ -176,6 +179,61 @@ public class Main {
                 if (out != System.out) out.close();
                 if (err != System.err) err.close();
             }
+        }
+    }
+
+    /**
+     * Reads a line from standard input byte-by-byte to support raw terminal features
+     * like tab autocompletion.
+     */
+    private static String readLineWithAutocomplete() throws Exception {
+        StringBuilder inputBuffer = new StringBuilder();
+        
+        while (true) {
+            int b = System.in.read();
+            if (b < 0) { // EOF
+                return inputBuffer.length() > 0 ? inputBuffer.toString() : null;
+            }
+            
+            char c = (char) b;
+
+            if (c == '\n' || c == '\r') {
+                System.out.print("\n");
+                System.out.flush();
+                return inputBuffer.toString();
+            } else if (c == '\t') {
+                String current = inputBuffer.toString();
+                String match = null;
+                int matchCount = 0;
+                
+                // For this stage, only autocomplete 'echo' and 'exit'
+                String[] targets = {"echo", "exit"};
+                for (String t : targets) {
+                    if (t.startsWith(current)) {
+                        match = t;
+                        matchCount++;
+                    }
+                }
+                
+                if (matchCount == 1) {
+                    String completion = match.substring(current.length()) + " ";
+                    System.out.print(completion);
+                    inputBuffer.append(completion);
+                } else {
+                    System.out.print("\007"); // ASCII Bell (ambiguous/no match)
+                }
+            } else if (b == 127 || b == 8) { // Backspace or DEL
+                if (inputBuffer.length() > 0) {
+                    inputBuffer.deleteCharAt(inputBuffer.length() - 1);
+                    System.out.print("\b \b");
+                }
+            } else {
+                inputBuffer.append(c);
+                System.out.print(c);
+            }
+            
+            // Flush instantly so the typed character (or completion) shows up
+            System.out.flush();
         }
     }
 
