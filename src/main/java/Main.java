@@ -2,26 +2,24 @@ import java.util.Scanner;
 
 public class Main {
     public static void main(String[] args) throws Exception {
-
         Scanner sc = new Scanner(System.in);
 
-        while(true){
+        while (true) {
             System.out.print("$ ");
             String input = sc.nextLine();
-            if(input.equals("exit")){
+
+            // 1. Handle exit command
+            if (input.equals("exit")) {
                 break;
+            } 
+            // 2. Handle echo command (e.g., "$ echo hello")
+            else if (input.startsWith("echo ")) {
+                System.out.println(input.substring(5));
+            } 
+            // 3. Handle unknown commands
+            else {
+                System.out.println(input + ": command not found");
             }
-            System.out.println(input + ": command not found");
-        }
-
-        String input = sc.nextLine();
-
-        if(input.equals("exit")){
-            break;
-        }else if(input.startsWith("echo")){
-            System.out.println(input.substring(5));
-        }else{
-            System.out.println(input + "command not found");
         }
     }
 }
