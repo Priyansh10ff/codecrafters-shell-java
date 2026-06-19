@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Scanner;
 import java.util.Set;
@@ -32,7 +33,7 @@ public class Main {
                 // We have a real terminal that accepts raw mode, handle autocomplete
                 enableRawMode();
                 try {
-                    input = readLineWithAutocomplete();
+                    input = readLineWithAutocomplete(builtins);
                 } finally {
                     // Always restore the terminal before executing commands
                     disableRawMode();
@@ -210,7 +211,6 @@ public class Main {
      */
     private static boolean setTerminal(String mode) {
         try {
-            // The < /dev/tty is the magic bullet here.
             ProcessBuilder pb = new ProcessBuilder("sh", "-c", mode + " < /dev/tty");
             pb.redirectError(ProcessBuilder.Redirect.DISCARD);
             pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
@@ -225,14 +225,14 @@ public class Main {
     }
 
     private static void disableRawMode() {
-        setTerminal("stty sane"); // Fixed: removed the invalid return keyword here
+        setTerminal("stty sane"); 
     }
 
     /**
      * Reads a line from standard input byte-by-byte. Because the terminal is in raw mode,
      * we manually handle character echoing, Enter (\r\n), backspaces, and tab autocompletion.
      */
-    private static String readLineWithAutocomplete() throws Exception {
+    private static String readLineWithAutocomplete(Set<String> builtins) throws Exception {
         StringBuilder inputBuffer = new StringBuilder();
         
         while (true) {
@@ -255,20 +255,37 @@ public class Main {
                     System.out.print("\007"); 
                     System.out.flush();
                 } else {
-                    String match = null;
-                    int matchCount = 0;
+                    Set<String> matches = new HashSet<>();
                     
-                    // For this stage, we only autocomplete 'echo' and 'exit'
-                    String[] targets = {"echo", "exit"};
-                    for (String t : targets) {
+                    // 1. Check all built-in commands
+                    for (String t : builtins) {
                         if (t.startsWith(current)) {
-                            match = t;
-                            matchCount++;
+                            matches.add(t);
                         }
                     }
                     
-                    if (matchCount == 1) {
-                        // Only output the missing part of the string, plus the trailing space
+                    // 2. Check all executables in PATH
+                    String pathEnv = System.getenv("PATH");
+                    if (pathEnv != null) {
+                        String[] paths = pathEnv.split(File.pathSeparator);
+                        for (String dirPath : paths) {
+                            File dir = new File(dirPath);
+                            if (dir.exists() && dir.isDirectory()) {
+                                File[] files = dir.listFiles();
+                                if (files != null) {
+                                    for (File f : files) {
+                                        if (f.getName().startsWith(current) && f.isFile() && f.canExecute()) {
+                                            matches.add(f.getName());
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    
+                    // 3. Autocomplete if exactly one match is found across built-ins and PATH
+                    if (matches.size() == 1) {
+                        String match = matches.iterator().next();
                         String completion = match.substring(current.length()) + " ";
                         System.out.print(completion);
                         System.out.flush();
