@@ -68,13 +68,11 @@ public class Main {
             if (stdoutFile != null) {
                 File f = new File(stdoutFile);
                 if (f.getParentFile() != null) f.getParentFile().mkdirs();
-                // Pass the append flag to FileOutputStream
                 out = new PrintStream(new FileOutputStream(f, appendStdout));
             }
             if (stderrFile != null) {
                 File f = new File(stderrFile);
                 if (f.getParentFile() != null) f.getParentFile().mkdirs();
-                // Pass the append flag to FileOutputStream
                 err = new PrintStream(new FileOutputStream(f, appendStderr));
             }
 
@@ -141,7 +139,7 @@ public class Main {
                             ProcessBuilder pb = new ProcessBuilder(parsedArgs);
                             pb.directory(new File(System.getProperty("user.dir")));
                             
-                            // Handle explicit standard output redirection (overwrite vs append)
+                            // Handle explicit standard output redirection
                             if (stdoutFile != null) {
                                 if (appendStdout) {
                                     pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(stdoutFile)));
@@ -152,7 +150,7 @@ public class Main {
                                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                             }
                             
-                            // Handle explicit standard error redirection (overwrite vs append)
+                            // Handle explicit standard error redirection
                             if (stderrFile != null) {
                                 if (appendStderr) {
                                     pb.redirectError(ProcessBuilder.Redirect.appendTo(new File(stderrFile)));
@@ -183,8 +181,8 @@ public class Main {
     }
 
     /**
-     * Reads a line from standard input byte-by-byte to support raw terminal features
-     * like tab autocompletion.
+     * Reads a line from standard input byte-by-byte to support autocompletion.
+     * Operates silently for normal characters assuming the terminal handles basic echoing.
      */
     private static String readLineWithAutocomplete() throws Exception {
         StringBuilder inputBuffer = new StringBuilder();
@@ -198,15 +196,13 @@ public class Main {
             char c = (char) b;
 
             if (c == '\n' || c == '\r') {
-                System.out.print("\n");
-                System.out.flush();
                 return inputBuffer.toString();
             } else if (c == '\t') {
                 String current = inputBuffer.toString();
                 String match = null;
                 int matchCount = 0;
                 
-                // For this stage, only autocomplete 'echo' and 'exit'
+                // For this stage, we only autocomplete 'echo' and 'exit'
                 String[] targets = {"echo", "exit"};
                 for (String t : targets) {
                     if (t.startsWith(current)) {
@@ -216,24 +212,23 @@ public class Main {
                 }
                 
                 if (matchCount == 1) {
+                    // Only output the missing part of the string, plus the trailing space
                     String completion = match.substring(current.length()) + " ";
                     System.out.print(completion);
+                    System.out.flush();
                     inputBuffer.append(completion);
                 } else {
-                    System.out.print("\007"); // ASCII Bell (ambiguous/no match)
+                    // Ambiguous or no match: Ring the bell
+                    System.out.print("\007"); 
+                    System.out.flush();
                 }
             } else if (b == 127 || b == 8) { // Backspace or DEL
                 if (inputBuffer.length() > 0) {
                     inputBuffer.deleteCharAt(inputBuffer.length() - 1);
-                    System.out.print("\b \b");
                 }
             } else {
                 inputBuffer.append(c);
-                System.out.print(c);
             }
-            
-            // Flush instantly so the typed character (or completion) shows up
-            System.out.flush();
         }
     }
 
