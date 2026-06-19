@@ -29,21 +29,31 @@ public class Main {
             }
             // 4. Handle cd command
             else if (input.startsWith("cd ")) {
-                String pathArg = input.substring(3).trim();
+                String originalPathArg = input.substring(3).trim();
+                String pathArg = originalPathArg;
+                
+                // Handle tilde (~) expansion
+                if (pathArg.startsWith("~")) {
+                    String homePath = System.getenv("HOME");
+                    if (homePath != null) {
+                        // Replace the leading '~' with the actual home directory path
+                        pathArg = homePath + pathArg.substring(1);
+                    }
+                }
                 
                 // Get the current working directory
                 Path currentPath = Paths.get(System.getProperty("user.dir"));
                 
                 // resolve() appends the relative path (or replaces if pathArg is absolute)
-                // normalize() cleans up redundancies like /usr/./bin or /usr/local/../../
+                // normalize() cleans up redundancies
                 Path resolvedPath = currentPath.resolve(pathArg).normalize();
 
                 if (Files.exists(resolvedPath) && Files.isDirectory(resolvedPath)) {
                     // Update our shell's state
                     System.setProperty("user.dir", resolvedPath.toString());
                 } else {
-                    // Print exact error message requested by the tests
-                    System.out.println("cd: " + pathArg + ": No such file or directory");
+                    // Use the original argument for the error message
+                    System.out.println("cd: " + originalPathArg + ": No such file or directory");
                 }
             }
             // 5. Handle type command
