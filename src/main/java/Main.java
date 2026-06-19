@@ -230,6 +230,22 @@ public class Main {
     }
 
     /**
+     * Finds the longest common prefix among a set of strings.
+     */
+    private static String findLongestCommonPrefix(Set<String> strings) {
+        if (strings == null || strings.isEmpty()) return "";
+        
+        String prefix = strings.iterator().next();
+        for (String s : strings) {
+            while (!s.startsWith(prefix)) {
+                prefix = prefix.substring(0, prefix.length() - 1);
+                if (prefix.isEmpty()) return "";
+            }
+        }
+        return prefix;
+    }
+
+    /**
      * Reads a line from standard input byte-by-byte. Because the terminal is in raw mode,
      * we manually handle character echoing, Enter (\r\n), backspaces, and tab autocompletion.
      */
@@ -287,7 +303,7 @@ public class Main {
                         }
                     }
                     
-                    // 3. Handle Autocomplete logic based on match count
+                    // 3. Handle Autocomplete logic based on matches
                     if (matches.size() == 1) {
                         tabCount = 0; // Reset
                         String match = matches.iterator().next();
@@ -296,27 +312,39 @@ public class Main {
                         System.out.flush();
                         inputBuffer.append(completion);
                     } else if (matches.size() > 1) {
-                        tabCount++; // Increment consecutive tab presses
+                        String lcp = findLongestCommonPrefix(matches);
                         
-                        if (tabCount == 1) {
-                            // First tab: Ring the bell
-                            System.out.print("\007"); 
+                        if (lcp.length() > current.length()) {
+                            // We can advance the prefix further. Complete it without appending a space.
+                            String completion = lcp.substring(current.length());
+                            System.out.print(completion);
                             System.out.flush();
-                        } else if (tabCount == 2) {
-                            // Second tab: Print matches
-                            System.out.print("\r\n");
+                            inputBuffer.append(completion);
+                            tabCount = 0; // Reset because we made progress
+                        } else {
+                            // Can't advance the prefix. Handle double-tab logic.
+                            tabCount++; 
                             
-                            List<String> sortedMatches = new ArrayList<>(matches);
-                            Collections.sort(sortedMatches); // Alphabetical sort
-                            
-                            // Print separated by two spaces
-                            System.out.print(String.join("  ", sortedMatches) + "\r\n");
-                            
-                            // Reprint the prompt and the current buffer
-                            System.out.print("$ " + current);
-                            System.out.flush();
-                            
-                            tabCount = 0; // Reset so the next tab rings the bell again
+                            if (tabCount == 1) {
+                                // First tab: Ring the bell
+                                System.out.print("\007"); 
+                                System.out.flush();
+                            } else if (tabCount == 2) {
+                                // Second tab: Print matches
+                                System.out.print("\r\n");
+                                
+                                List<String> sortedMatches = new ArrayList<>(matches);
+                                Collections.sort(sortedMatches); // Alphabetical sort
+                                
+                                // Print separated by two spaces
+                                System.out.print(String.join("  ", sortedMatches) + "\r\n");
+                                
+                                // Reprint the prompt and the current buffer
+                                System.out.print("$ " + current);
+                                System.out.flush();
+                                
+                                tabCount = 0; // Reset so the next tab rings the bell again
+                            }
                         }
                     } else {
                         // Ambiguous or no match: Ring the bell
