@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Scanner;
@@ -234,6 +235,7 @@ public class Main {
      */
     private static String readLineWithAutocomplete(Set<String> builtins) throws Exception {
         StringBuilder inputBuffer = new StringBuilder();
+        int tabCount = 0; // State variable to track consecutive tabs
         
         while (true) {
             int b = System.in.read();
@@ -244,6 +246,7 @@ public class Main {
             char c = (char) b;
 
             if (c == '\n' || c == '\r') {
+                tabCount = 0; // Reset
                 System.out.print("\r\n");
                 System.out.flush();
                 return inputBuffer.toString();
@@ -254,6 +257,7 @@ public class Main {
                 if (current.contains(" ")) {
                     System.out.print("\007"); 
                     System.out.flush();
+                    tabCount = 0; // Reset
                 } else {
                     Set<String> matches = new HashSet<>();
                     
@@ -283,26 +287,53 @@ public class Main {
                         }
                     }
                     
-                    // 3. Autocomplete if exactly one match is found across built-ins and PATH
+                    // 3. Handle Autocomplete logic based on match count
                     if (matches.size() == 1) {
+                        tabCount = 0; // Reset
                         String match = matches.iterator().next();
                         String completion = match.substring(current.length()) + " ";
                         System.out.print(completion);
                         System.out.flush();
                         inputBuffer.append(completion);
+                    } else if (matches.size() > 1) {
+                        tabCount++; // Increment consecutive tab presses
+                        
+                        if (tabCount == 1) {
+                            // First tab: Ring the bell
+                            System.out.print("\007"); 
+                            System.out.flush();
+                        } else if (tabCount == 2) {
+                            // Second tab: Print matches
+                            System.out.print("\r\n");
+                            
+                            List<String> sortedMatches = new ArrayList<>(matches);
+                            Collections.sort(sortedMatches); // Alphabetical sort
+                            
+                            // Print separated by two spaces
+                            System.out.print(String.join("  ", sortedMatches) + "\r\n");
+                            
+                            // Reprint the prompt and the current buffer
+                            System.out.print("$ " + current);
+                            System.out.flush();
+                            
+                            tabCount = 0; // Reset so the next tab rings the bell again
+                        }
                     } else {
                         // Ambiguous or no match: Ring the bell
+                        tabCount = 0; // Reset
                         System.out.print("\007"); 
                         System.out.flush();
                     }
                 }
             } else if (b == 127 || b == 8) { // Backspace or DEL
+                tabCount = 0; // Reset
                 if (inputBuffer.length() > 0) {
                     inputBuffer.deleteCharAt(inputBuffer.length() - 1);
                     System.out.print("\b \b");
                     System.out.flush();
                 }
             } else if (b >= 32 && b <= 126) { // Printable characters
+                tabCount = 0; // Reset
                 inputBuffer.append(c);
                 System.out.print(c);
                 System.out.flush();
