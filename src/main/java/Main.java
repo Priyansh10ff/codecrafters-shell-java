@@ -102,7 +102,7 @@ public class Main {
 
     /**
      * Parses the raw input string into a list of arguments.
-     * Handles single/double quotes, spaces, tabs, and backslash escapes.
+     * Handles single/double quotes, spaces, tabs, and specific backslash escapes.
      */
     private static List<String> parseInput(String input) {
         List<String> args = new ArrayList<>();
@@ -122,6 +122,25 @@ public class Main {
                     inArg = true;
                     i++; // Skip the next character in the loop since we already processed it
                 }
+                continue;
+            }
+
+            // Handle backslash escaping INSIDE double quotes
+            if (inDoubleQuotes && c == '\\') {
+                if (i + 1 < input.length()) {
+                    char nextChar = input.charAt(i + 1);
+                    // In double quotes, backslash only escapes specific characters
+                    if (nextChar == '"' || nextChar == '\\' || nextChar == '$' || nextChar == '`' || nextChar == '\n') {
+                        currentArg.append(nextChar);
+                        i++; // Skip the escaped character
+                    } else {
+                        // Otherwise, the backslash is treated literally
+                        currentArg.append('\\');
+                    }
+                } else {
+                    currentArg.append('\\');
+                }
+                inArg = true;
                 continue;
             }
 
