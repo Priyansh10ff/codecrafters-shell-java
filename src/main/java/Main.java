@@ -17,7 +17,7 @@ public class Main {
             System.out.print("$ ");
             String input = sc.nextLine();
 
-            // 1. Parse the input string into a list of arguments, respecting quotes
+            // 1. Parse the input string into a list of arguments, respecting quotes and escapes
             List<String> parsedArgs = parseInput(input);
             if (parsedArgs.isEmpty()) {
                 continue;
@@ -102,8 +102,7 @@ public class Main {
 
     /**
      * Parses the raw input string into a list of arguments.
-     * Handles single and double quotes, preserving spaces, tabs, and internal literal characters
-     * appropriately while concatenating adjacent strings.
+     * Handles single/double quotes, spaces, tabs, and backslash escapes.
      */
     private static List<String> parseInput(String input) {
         List<String> args = new ArrayList<>();
@@ -114,6 +113,17 @@ public class Main {
 
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
+
+            // Handle backslash escaping OUTSIDE of quotes
+            if (!inSingleQuotes && !inDoubleQuotes && c == '\\') {
+                if (i + 1 < input.length()) {
+                    // Append the very next character literally
+                    currentArg.append(input.charAt(i + 1));
+                    inArg = true;
+                    i++; // Skip the next character in the loop since we already processed it
+                }
+                continue;
+            }
 
             if (c == '\'' && !inDoubleQuotes) {
                 // Toggle single quotes ONLY if we aren't currently inside double quotes
