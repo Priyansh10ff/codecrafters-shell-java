@@ -15,9 +15,19 @@ public class Main {
 
         while (true) {
             System.out.print("$ ");
-            System.out.flush(); // Crucial: ensure the prompt is printed before reading bytes
+            System.out.flush(); 
             
-            String input = readLineWithAutocomplete();
+            String input;
+            
+            // Put the terminal in raw mode to instantly read keystrokes and disable auto-echo
+            enableRawMode();
+            try {
+                input = readLineWithAutocomplete();
+            } finally {
+                // Always restore the terminal before executing commands so external programs work normally
+                disableRawMode();
+            }
+
             if (input == null) {
                 break; // EOF
             }
@@ -181,8 +191,30 @@ public class Main {
     }
 
     /**
-     * Reads a line from standard input byte-by-byte to support autocompletion.
-     * Operates silently for normal characters assuming the terminal handles basic echoing.
+     * Reconfigures the terminal to raw mode, disabling canonical buffering and echo.
+     */
+    private static void enableRawMode() {
+        try {
+            ProcessBuilder pb = new ProcessBuilder("sh", "-c", "stty raw -echo");
+            pb.inheritIO();
+            pb.start().waitFor();
+        } catch (Exception e) {}
+    }
+
+    /**
+     * Restores the terminal to sane configuration.
+     */
+    private static void disableRawMode() {
+        try {
+            ProcessBuilder pb = new ProcessBuilder("sh", "-c", "stty sane");
+            pb.inheritIO();
+            pb.start().waitFor();
+        } catch (Exception e) {}
+    }
+
+    /**
+     * Reads a line from standard input byte-by-byte. Because the terminal is in raw mode,
+     * we manually handle character echoing, Enter (\r\n), backspaces, and tab autocompletion.
      */
     private static String readLineWithAutocomplete() throws Exception {
         StringBuilder inputBuffer = new StringBuilder();
@@ -196,6 +228,8 @@ public class Main {
             char c = (char) b;
 
             if (c == '\n' || c == '\r') {
+                System.out.print("\r\n");
+                System.out.flush();
                 return inputBuffer.toString();
             } else if (c == '\t') {
                 String current = inputBuffer.toString();
@@ -225,9 +259,13 @@ public class Main {
             } else if (b == 127 || b == 8) { // Backspace or DEL
                 if (inputBuffer.length() > 0) {
                     inputBuffer.deleteCharAt(inputBuffer.length() - 1);
+                    System.out.print("\b \b");
+                    System.out.flush();
                 }
-            } else {
+            } else if (b >= 32 && b <= 126) { // Printable characters
                 inputBuffer.append(c);
+                System.out.print(c);
+                System.out.flush();
             }
         }
     }
