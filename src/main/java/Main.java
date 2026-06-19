@@ -233,28 +233,35 @@ public class Main {
                 return inputBuffer.toString();
             } else if (c == '\t') {
                 String current = inputBuffer.toString();
-                String match = null;
-                int matchCount = 0;
                 
-                // For this stage, we only autocomplete 'echo' and 'exit'
-                String[] targets = {"echo", "exit"};
-                for (String t : targets) {
-                    if (t.startsWith(current)) {
-                        match = t;
-                        matchCount++;
-                    }
-                }
-                
-                if (matchCount == 1) {
-                    // Only output the missing part of the string, plus the trailing space
-                    String completion = match.substring(current.length()) + " ";
-                    System.out.print(completion);
-                    System.out.flush();
-                    inputBuffer.append(completion);
-                } else {
-                    // Ambiguous or no match: Ring the bell
+                // If the user is already typing arguments, just ring the bell
+                if (current.contains(" ")) {
                     System.out.print("\007"); 
                     System.out.flush();
+                } else {
+                    String match = null;
+                    int matchCount = 0;
+                    
+                    // For this stage, we only autocomplete 'echo' and 'exit'
+                    String[] targets = {"echo", "exit"};
+                    for (String t : targets) {
+                        if (t.startsWith(current)) {
+                            match = t;
+                            matchCount++;
+                        }
+                    }
+                    
+                    if (matchCount == 1) {
+                        // Only output the missing part of the string, plus the trailing space
+                        String completion = match.substring(current.length()) + " ";
+                        System.out.print(completion);
+                        System.out.flush();
+                        inputBuffer.append(completion);
+                    } else {
+                        // Ambiguous or no match: Ring the bell
+                        System.out.print("\007"); 
+                        System.out.flush();
+                    }
                 }
             } else if (b == 127 || b == 8) { // Backspace or DEL
                 if (inputBuffer.length() > 0) {
