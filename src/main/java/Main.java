@@ -1,4 +1,7 @@
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Scanner;
 import java.util.Set;
 
@@ -6,7 +9,6 @@ public class Main {
     public static void main(String[] args) throws Exception {
 
         Scanner sc = new Scanner(System.in);
-        // Added "cd" to the list of known builtins
         Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd");
 
         while (true) {
@@ -27,16 +29,21 @@ public class Main {
             }
             // 4. Handle cd command
             else if (input.startsWith("cd ")) {
-                String path = input.substring(3).trim();
-                File newDir = new File(path);
+                String pathArg = input.substring(3).trim();
+                
+                // Get the current working directory
+                Path currentPath = Paths.get(System.getProperty("user.dir"));
+                
+                // resolve() appends the relative path (or replaces if pathArg is absolute)
+                // normalize() cleans up redundancies like /usr/./bin or /usr/local/../../
+                Path resolvedPath = currentPath.resolve(pathArg).normalize();
 
-                // Check if the path exists and is actually a directory
-                if (newDir.exists() && newDir.isDirectory()) {
+                if (Files.exists(resolvedPath) && Files.isDirectory(resolvedPath)) {
                     // Update our shell's state
-                    System.setProperty("user.dir", newDir.getAbsolutePath());
+                    System.setProperty("user.dir", resolvedPath.toString());
                 } else {
                     // Print exact error message requested by the tests
-                    System.out.println("cd: " + path + ": No such file or directory");
+                    System.out.println("cd: " + pathArg + ": No such file or directory");
                 }
             }
             // 5. Handle type command
