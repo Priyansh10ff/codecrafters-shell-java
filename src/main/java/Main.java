@@ -27,28 +27,36 @@ public class Main {
 
             String command = parsedArgs.get(0);
 
-            // Extract redirection operators if they exist
-            String redirectFile = null;
-            int redirectIndex = -1;
-            for (int i = 0; i < parsedArgs.size() - 1; i++) {
+            // Extract redirection operators if they exist (looping backwards to safely remove elements)
+            String stdoutFile = null;
+            String stderrFile = null;
+            
+            for (int i = parsedArgs.size() - 2; i >= 0; i--) {
                 String arg = parsedArgs.get(i);
                 if (arg.equals(">") || arg.equals("1>")) {
-                    redirectFile = parsedArgs.get(i + 1);
-                    redirectIndex = i;
-                    break;
+                    stdoutFile = parsedArgs.get(i + 1);
+                    parsedArgs.remove(i + 1);
+                    parsedArgs.remove(i);
+                } else if (arg.equals("2>")) {
+                    stderrFile = parsedArgs.get(i + 1);
+                    parsedArgs.remove(i + 1);
+                    parsedArgs.remove(i);
                 }
             }
 
-            // Remove the > and the filename from the arguments so they aren't passed to the command
-            if (redirectIndex != -1) {
-                parsedArgs.remove(redirectIndex);
-                parsedArgs.remove(redirectIndex);
-            }
-
-            // Determine output stream for built-in commands
+            // Determine output and error streams for built-in commands
             PrintStream out = System.out;
-            if (builtins.contains(command) && redirectFile != null) {
-                out = new PrintStream(new FileOutputStream(redirectFile));
+            PrintStream err = System.err;
+            
+            if (stdoutFile != null) {
+                File f = new File(stdoutFile);
+                if (f.getParentFile() != null) f.getParentFile().mkdirs();
+                out = new PrintStream(new FileOutputStream(f));
+            }
+            if (stderrFile != null) {
+                File f = new File(stderrFile);
+                if (f.getParentFile() != null) f.getParentFile().mkdirs();
+                err = new PrintStream(new FileOutputStream(f));
             }
 
             try {
@@ -100,7 +108,7 @@ public class Main {
                             if (execPath != null) {
                                 out.println(target + " is " + execPath);
                             } else {
-                                System.out.println(target + ": not found"); // Error remains on terminal
+                                System.out.println(target + ": not found"); 
                             }
                         }
                     }
@@ -114,14 +122,21 @@ public class Main {
                             ProcessBuilder pb = new ProcessBuilder(parsedArgs);
                             pb.directory(new File(System.getProperty("user.dir")));
                             
-                            // Redirect output for external commands
-                            if (redirectFile != null) {
-                                pb.redirectOutput(new File(redirectFile));
-                                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
-                                pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                            // Handle explicit standard output redirection
+                            if (stdoutFile != null) {
+                                pb.redirectOutput(new File(stdoutFile));
                             } else {
-                                pb.inheritIO(); 
+                                pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                             }
+                            
+                            // Handle explicit standard error redirection
+                            if (stderrFile != null) {
+                                pb.redirectError(new File(stderrFile));
+                            } else {
+                                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            }
+                            
+                            pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                             
                             Process process = pb.start();
                             process.waitFor(); 
@@ -133,10 +148,9 @@ public class Main {
                     }
                 }
             } finally {
-                // Ensure we release the file lock if we opened a custom stream
-                if (out != System.out) {
-                    out.close();
-                }
+                // Ensure we release the file locks if we opened custom streams
+                if (out != System.out) out.close();
+                if (err != System.err) err.close();
             }
         }
     }
