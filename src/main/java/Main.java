@@ -46,16 +46,13 @@ public class Main {
                 
                 if (execPath != null) {
                     try {
-                        // Replace the command name with the absolute path we found
-                        parts[0] = execPath;
-                        
+                        // Pass 'parts' directly to ProcessBuilder.
+                        // This keeps Arg #0 exactly as the user typed it (e.g., custom_exe).
                         ProcessBuilder pb = new ProcessBuilder(parts);
-                        // inheritIO() attaches the child process's standard I/O 
-                        // directly to our Java shell's standard I/O.
                         pb.inheritIO(); 
                         
                         Process process = pb.start();
-                        process.waitFor(); // Wait for the external program to finish
+                        process.waitFor(); 
                     } catch (Exception e) {
                         System.out.println("Error executing program: " + e.getMessage());
                     }
@@ -68,7 +65,6 @@ public class Main {
 
     /**
      * Helper method to search for an executable in the system PATH.
-     * Reuses the logic previously inside the 'type' command block.
      */
     private static String findInPath(String command) {
         String pathEnv = System.getenv("PATH");
