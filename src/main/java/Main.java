@@ -1,5 +1,7 @@
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStreamReader;
 import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,22 +15,28 @@ public class Main {
 
         Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd");
 
+        // Canonical way to detect if we are running in an interactive terminal or via piped input
+        boolean isInteractive = System.console() != null;
+        BufferedReader nonInteractiveReader = isInteractive ? null : new BufferedReader(new InputStreamReader(System.in));
+
         while (true) {
             System.out.print("$ ");
             System.out.flush(); 
             
             String input;
             
-            // Put the terminal in raw mode to instantly read keystrokes and disable auto-echo.
-            // We capture whether it succeeded (interactive terminal) or failed (piped input).
-            boolean isInteractive = enableRawMode();
-            try {
-                input = readLineWithAutocomplete(isInteractive);
-            } finally {
-                // Always restore the terminal before executing commands so external programs work normally
-                if (isInteractive) {
+            if (isInteractive) {
+                // We have a real terminal (PTY), enable raw mode and handle autocomplete
+                enableRawMode();
+                try {
+                    input = readLineWithAutocomplete();
+                } finally {
+                    // Always restore the terminal before executing commands so external programs work normally
                     disableRawMode();
                 }
+            } else {
+                // Input is piped (standard test). Read the line normally without echoing.
+                input = nonInteractiveReader.readLine();
             }
 
             if (input == null) {
@@ -195,16 +203,13 @@ public class Main {
 
     /**
      * Reconfigures the terminal to raw mode, disabling canonical buffering and echo.
-     * Returns true if successful (interactive), false otherwise (piped/scripted).
      */
-    private static boolean enableRawMode() {
+    private static void enableRawMode() {
         try {
             ProcessBuilder pb = new ProcessBuilder("sh", "-c", "stty raw -echo");
             pb.inheritIO();
-            return pb.start().waitFor() == 0;
-        } catch (Exception e) {
-            return false;
-        }
+            pb.start().waitFor();
+        } catch (Exception e) {}
     }
 
     /**
@@ -222,7 +227,7 @@ public class Main {
      * Reads a line from standard input byte-by-byte. Because the terminal is in raw mode,
      * we manually handle character echoing, Enter (\r\n), backspaces, and tab autocompletion.
      */
-    private static String readLineWithAutocomplete(boolean isInteractive) throws Exception {
+    private static String readLineWithAutocomplete() throws Exception {
         StringBuilder inputBuffer = new StringBuilder();
         
         while (true) {
@@ -234,14 +239,10 @@ public class Main {
             char c = (char) b;
 
             if (c == '\n' || c == '\r') {
-                if (isInteractive) {
-                    System.out.print("\r\n");
-                    System.out.flush();
-                }
+                System.out.print("\r\n");
+                System.out.flush();
                 return inputBuffer.toString();
             } else if (c == '\t') {
-                if (!isInteractive) continue; // Ignore tab autocompletion if piped
-                
                 String current = inputBuffer.toString();
                 
                 // If the user is already typing arguments, just ring the bell
@@ -276,17 +277,13 @@ public class Main {
             } else if (b == 127 || b == 8) { // Backspace or DEL
                 if (inputBuffer.length() > 0) {
                     inputBuffer.deleteCharAt(inputBuffer.length() - 1);
-                    if (isInteractive) {
-                        System.out.print("\b \b");
-                        System.out.flush();
-                    }
+                    System.out.print("\b \b");
+                    System.out.flush();
                 }
             } else if (b >= 32 && b <= 126) { // Printable characters
                 inputBuffer.append(c);
-                if (isInteractive) {
-                    System.out.print(c);
-                    System.out.flush();
-                }
+                System.out.print(c);
+                System.out.flush();
             }
         }
     }
