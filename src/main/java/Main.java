@@ -1,13 +1,12 @@
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.InputStreamReader;
 import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Scanner;
 import java.util.Set;
 
 public class Main {
@@ -15,9 +14,13 @@ public class Main {
 
         Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd");
 
-        // Canonical way to detect if we are running in an interactive terminal or via piped input
-        boolean isInteractive = System.console() != null;
-        BufferedReader nonInteractiveReader = isInteractive ? null : new BufferedReader(new InputStreamReader(System.in));
+        // Test if the terminal actually accepts the raw mode command.
+        boolean isInteractive = enableRawMode();
+        if (isInteractive) {
+            disableRawMode(); // Reset it until we enter the loop
+        }
+        
+        Scanner scanner = isInteractive ? null : new Scanner(System.in);
 
         while (true) {
             System.out.print("$ ");
@@ -26,17 +29,17 @@ public class Main {
             String input;
             
             if (isInteractive) {
-                // We have a real terminal (PTY), enable raw mode and handle autocomplete
+                // We have a real terminal that accepts raw mode, handle autocomplete
                 enableRawMode();
                 try {
                     input = readLineWithAutocomplete();
                 } finally {
-                    // Always restore the terminal before executing commands so external programs work normally
+                    // Always restore the terminal before executing commands
                     disableRawMode();
                 }
             } else {
-                // Input is piped (standard test). Read the line normally without echoing.
-                input = nonInteractiveReader.readLine();
+                // Input is piped or stty failed. Read the line normally using Scanner.
+                input = scanner.hasNextLine() ? scanner.nextLine() : null;
             }
 
             if (input == null) {
@@ -202,25 +205,26 @@ public class Main {
     }
 
     /**
-     * Reconfigures the terminal to raw mode, disabling canonical buffering and echo.
+     * Executes a terminal mode command. Silences output so test logs remain clean.
      */
-    private static void enableRawMode() {
+    private static boolean setTerminal(String mode) {
         try {
-            ProcessBuilder pb = new ProcessBuilder("sh", "-c", "stty raw -echo");
-            pb.inheritIO();
-            pb.start().waitFor();
-        } catch (Exception e) {}
+            ProcessBuilder pb = new ProcessBuilder("sh", "-c", mode);
+            // Crucially, discard output/errors so we don't leak "stty: inappropriate ioctl" to the tester
+            pb.redirectError(ProcessBuilder.Redirect.DISCARD);
+            pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
+            return pb.start().waitFor() == 0;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
-    /**
-     * Restores the terminal to sane configuration.
-     */
+    private static boolean enableRawMode() {
+        return setTerminal("stty raw -echo");
+    }
+
     private static void disableRawMode() {
-        try {
-            ProcessBuilder pb = new ProcessBuilder("sh", "-c", "stty sane");
-            pb.inheritIO();
-            pb.start().waitFor();
-        } catch (Exception e) {}
+        setTerminal("stty sane");
     }
 
     /**
