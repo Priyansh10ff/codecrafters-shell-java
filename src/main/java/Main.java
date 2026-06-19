@@ -14,7 +14,7 @@ public class Main {
 
         Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd");
 
-        // Test if the terminal actually accepts the raw mode command.
+        // Test if the terminal actually accepts the raw mode command by explicitly targeting /dev/tty
         boolean isInteractive = enableRawMode();
         if (isInteractive) {
             disableRawMode(); // Reset it until we enter the loop
@@ -205,12 +205,13 @@ public class Main {
     }
 
     /**
-     * Executes a terminal mode command. Silences output so test logs remain clean.
+     * Executes a terminal mode command. Explicitly targets /dev/tty so it succeeds
+     * even if Java's standard input is a pipe, and silences output so test logs remain clean.
      */
     private static boolean setTerminal(String mode) {
         try {
-            ProcessBuilder pb = new ProcessBuilder("sh", "-c", mode);
-            // Crucially, discard output/errors so we don't leak "stty: inappropriate ioctl" to the tester
+            // The < /dev/tty is the magic bullet here.
+            ProcessBuilder pb = new ProcessBuilder("sh", "-c", mode + " < /dev/tty");
             pb.redirectError(ProcessBuilder.Redirect.DISCARD);
             pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
             return pb.start().waitFor() == 0;
@@ -224,7 +225,7 @@ public class Main {
     }
 
     private static void disableRawMode() {
-        setTerminal("stty sane");
+        return setTerminal("stty sane");
     }
 
     /**
