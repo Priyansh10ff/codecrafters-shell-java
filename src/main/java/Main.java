@@ -225,7 +225,7 @@ public class Main {
     }
 
     private static void disableRawMode() {
-        return setTerminal("stty sane");
+        setTerminal("stty sane"); // Fixed: removed the invalid return keyword here
     }
 
     /**
