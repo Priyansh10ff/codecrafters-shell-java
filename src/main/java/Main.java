@@ -6,7 +6,8 @@ public class Main {
     public static void main(String[] args) throws Exception {
 
         Scanner sc = new Scanner(System.in);
-        Set<String> builtins = Set.of("echo", "exit", "type");
+        // Added "pwd" to the list of known builtins
+        Set<String> builtins = Set.of("echo", "exit", "type", "pwd");
 
         while (true) {
             System.out.print("$ ");
@@ -20,7 +21,12 @@ public class Main {
             else if (input.startsWith("echo ")) {
                 System.out.println(input.substring(5));
             } 
-            // 3. Handle type command
+            // 3. Handle pwd command
+            else if (input.equals("pwd")) {
+                // System.getProperty("user.dir") retrieves the current working directory
+                System.out.println(System.getProperty("user.dir"));
+            }
+            // 4. Handle type command
             else if (input.startsWith("type ")) {
                 String command = input.substring(5);
 
@@ -36,7 +42,7 @@ public class Main {
                     System.out.println(command + ": not found");
                 }
             }
-            // 4. Handle external programs and unknown commands
+            // 5. Handle external programs and unknown commands
             else {
                 // Split the input into the command and its arguments
                 String[] parts = input.split(" ");
