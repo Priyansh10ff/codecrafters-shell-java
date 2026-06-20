@@ -272,7 +272,6 @@ public class Main {
                 // If the user is already typing arguments, handle file/directory completion
                 int lastSpaceIndex = current.lastIndexOf(' ');
                 if (lastSpaceIndex >= 0) {
-                    tabCount = 0; // Reset for single file completions
                     String pathArg = current.substring(lastSpaceIndex + 1);
                     
                     File searchDir;
@@ -305,6 +304,7 @@ public class Main {
                     }
                     
                     if (matches.size() == 1) {
+                        tabCount = 0; // Reset for single match completions
                         File match = matches.get(0);
                         String matchName = match.getName();
                         
@@ -316,8 +316,55 @@ public class Main {
                         System.out.print(completion);
                         System.out.flush();
                         inputBuffer.append(completion);
+                    } else if (matches.size() > 1) {
+                        Set<String> rawNames = new HashSet<>();
+                        List<String> displayNames = new ArrayList<>();
+
+                        for (File f : matches) {
+                            rawNames.add(f.getName());
+                            if (f.isDirectory()) {
+                                displayNames.add(f.getName() + "/");
+                            } else {
+                                displayNames.add(f.getName());
+                            }
+                        }
+
+                        String lcp = findLongestCommonPrefix(rawNames);
+
+                        if (lcp.length() > prefix.length()) {
+                            // We can advance the prefix further. Complete it without appending a space.
+                            String completion = lcp.substring(prefix.length());
+                            System.out.print(completion);
+                            System.out.flush();
+                            inputBuffer.append(completion);
+                            tabCount = 0; // Reset because we made progress
+                        } else {
+                            // Can't advance the prefix. Handle double-tab logic.
+                            tabCount++; 
+                            
+                            if (tabCount == 1) {
+                                // First tab: Ring the bell
+                                System.out.print("\007"); 
+                                System.out.flush();
+                            } else if (tabCount >= 2) {
+                                // Second tab: Print matches
+                                System.out.print("\r\n");
+                                
+                                Collections.sort(displayNames); // Alphabetical sort
+                                
+                                // Print separated by two spaces
+                                System.out.print(String.join("  ", displayNames) + "\r\n");
+                                
+                                // Reprint the prompt and the current buffer
+                                System.out.print("$ " + current);
+                                System.out.flush();
+                                
+                                tabCount = 0; // Reset so the next tab rings the bell again
+                            }
+                        }
                     } else {
                         // 0 matches (or ambiguous for now) -> Ring the bell, don't modify input
+                        tabCount = 0; // Reset
                         System.out.print("\007"); 
                         System.out.flush();
                     }
@@ -376,7 +423,7 @@ public class Main {
                                 // First tab: Ring the bell
                                 System.out.print("\007"); 
                                 System.out.flush();
-                            } else if (tabCount == 2) {
+                            } else if (tabCount >= 2) {
                                 // Second tab: Print matches
                                 System.out.print("\r\n");
                                 
