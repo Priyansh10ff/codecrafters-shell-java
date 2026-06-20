@@ -357,28 +357,28 @@ public class Main {
                 }
             }
         } else if (command.equals("jobs")) {
-            // First, filter down to only jobs that are still currently running
-            List<Job> activeJobs = new ArrayList<>();
-            for (Job job : backgroundJobs) {
-                if (job.process.isAlive()) {
-                    activeJobs.add(job);
-                }
-            }
-            
-            // Now, assign markers based on their relative position in the active list
-            for (int k = 0; k < activeJobs.size(); k++) {
-                Job job = activeJobs.get(k);
+            // Assign markers based on their relative position in the list BEFORE removal
+            for (int k = 0; k < backgroundJobs.size(); k++) {
+                Job job = backgroundJobs.get(k);
                 char marker = ' ';
                 
-                if (k == activeJobs.size() - 1) {
+                if (k == backgroundJobs.size() - 1) {
                     marker = '+';
-                } else if (k == activeJobs.size() - 2) {
+                } else if (k == backgroundJobs.size() - 2) {
                     marker = '-';
                 }
                 
-                // Print using the dynamic marker character
-                out.printf("[%d]%c  %-24s%s\n", job.id, marker, "Running", job.cmd);
+                if (job.process.isAlive()) {
+                    out.printf("[%d]%c  %-24s%s\n", job.id, marker, "Running", job.cmd);
+                } else {
+                    // Strip the trailing '&' and any surrounding whitespace for completed jobs
+                    String doneCmd = job.cmd.replaceAll("\\s*&\\s*$", "");
+                    out.printf("[%d]%c  %-24s%s\n", job.id, marker, "Done", doneCmd);
+                }
             }
+            
+            // Reap (remove) jobs that are no longer running from the tracking list
+            backgroundJobs.removeIf(job -> !job.process.isAlive());
         }
         return true;
     }
