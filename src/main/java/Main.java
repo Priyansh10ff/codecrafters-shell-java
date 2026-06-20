@@ -269,11 +269,35 @@ public class Main {
             } else if (c == '\t') {
                 String current = inputBuffer.toString();
                 
-                // If the user is already typing arguments, just ring the bell
-                if (current.contains(" ")) {
-                    System.out.print("\007"); 
-                    System.out.flush();
-                    tabCount = 0; // Reset
+                // If the user is already typing arguments, handle file completion
+                int lastSpaceIndex = current.lastIndexOf(' ');
+                if (lastSpaceIndex >= 0) {
+                    tabCount = 0; // Reset for now since we're only handling single file completions in this stage
+                    String prefix = current.substring(lastSpaceIndex + 1);
+                    
+                    File currentDir = new File(System.getProperty("user.dir"));
+                    File[] files = currentDir.listFiles();
+                    List<String> matches = new ArrayList<>();
+                    
+                    if (files != null) {
+                        for (File f : files) {
+                            if (f.getName().startsWith(prefix)) {
+                                matches.add(f.getName());
+                            }
+                        }
+                    }
+                    
+                    if (matches.size() == 1) {
+                        String match = matches.get(0);
+                        String completion = match.substring(prefix.length()) + " ";
+                        System.out.print(completion);
+                        System.out.flush();
+                        inputBuffer.append(completion);
+                    } else {
+                        // Ambiguous or no match: Ring the bell
+                        System.out.print("\007"); 
+                        System.out.flush();
+                    }
                 } else {
                     Set<String> matches = new HashSet<>();
                     
