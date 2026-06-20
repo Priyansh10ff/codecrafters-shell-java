@@ -172,11 +172,18 @@ public class Main {
                     for (int j = startExt; j < endExt; j++) {
                         Command eCmd = cmds.get(j);
 
-                        String execPath = findInPath(eCmd.args.get(0));
-                        if (execPath != null) {
-                            eCmd.args.set(0, execPath);
+                        String commandName = eCmd.args.get(0);
+                        boolean commandExists;
+
+                        // Check if it's an explicit path (like ./script.sh) or if it's in the PATH
+                        if (commandName.contains(File.separator)) {
+                            commandExists = new File(commandName).exists();
                         } else {
-                            System.out.println(eCmd.args.get(0) + ": command not found");
+                            commandExists = (findInPath(commandName) != null);
+                        }
+
+                        if (!commandExists) {
+                            System.out.println(commandName + ": command not found");
                             missingCommand = true;
                             break;
                         }
@@ -233,7 +240,7 @@ public class Main {
                             if (builtinOutput != null) {
                                 first.getOutputStream().write(builtinOutput);
                             }
-                            // CRITICAL FIX: Always close the stream to prevent external processes from waiting indefinitely
+                            // Always close the stream to prevent external processes from waiting indefinitely
                             first.getOutputStream().close();
                         }
 
