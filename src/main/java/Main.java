@@ -85,6 +85,12 @@ public class Main {
         Scanner scanner = isInteractive ? null : new Scanner(System.in);
 
         while (true) {
+            
+            // --- CHUNK: AUTOMATIC PRE-PROMPT REAPING ---
+            // Reap any jobs that finished since the last prompt was shown.
+            // We pass 'false' so it only prints the "Done" jobs.
+            reapAndPrintJobs(System.out, false);
+
             String input;
             
             if (isInteractive) {
@@ -309,6 +315,39 @@ public class Main {
     }
 
     /**
+     * Shared logic to evaluate job statuses, print them to the specified stream, 
+     * and automatically reap (remove) dead processes from the tracking list.
+     */
+    private static void reapAndPrintJobs(PrintStream out, boolean printRunning) {
+        List<Job> toRemove = new ArrayList<>();
+        
+        for (int k = 0; k < backgroundJobs.size(); k++) {
+            Job job = backgroundJobs.get(k);
+            char marker = ' ';
+            
+            // Markers are dynamically calculated based on the list's pre-removal state
+            if (k == backgroundJobs.size() - 1) {
+                marker = '+';
+            } else if (k == backgroundJobs.size() - 2) {
+                marker = '-';
+            }
+            
+            if (!job.process.isAlive()) {
+                // Strip the trailing '&' and any surrounding whitespace for completed jobs
+                String doneCmd = job.cmd.replaceAll("\\s*&\\s*$", "");
+                out.printf("[%d]%c  %-24s%s\n", job.id, marker, "Done", doneCmd);
+                toRemove.add(job);
+            } else if (printRunning) {
+                out.printf("[%d]%c  %-24s%s\n", job.id, marker, "Running", job.cmd);
+            }
+        }
+        
+        // Reap (remove) jobs that are no longer running
+        backgroundJobs.removeAll(toRemove);
+        out.flush();
+    }
+
+    /**
      * Executes built-in command logic natively without forking a new process.
      */
     private static boolean executeBuiltin(Command cmd, PrintStream out, PrintStream err, Set<String> builtins) {
@@ -357,28 +396,8 @@ public class Main {
                 }
             }
         } else if (command.equals("jobs")) {
-            // Assign markers based on their relative position in the list BEFORE removal
-            for (int k = 0; k < backgroundJobs.size(); k++) {
-                Job job = backgroundJobs.get(k);
-                char marker = ' ';
-                
-                if (k == backgroundJobs.size() - 1) {
-                    marker = '+';
-                } else if (k == backgroundJobs.size() - 2) {
-                    marker = '-';
-                }
-                
-                if (job.process.isAlive()) {
-                    out.printf("[%d]%c  %-24s%s\n", job.id, marker, "Running", job.cmd);
-                } else {
-                    // Strip the trailing '&' and any surrounding whitespace for completed jobs
-                    String doneCmd = job.cmd.replaceAll("\\s*&\\s*$", "");
-                    out.printf("[%d]%c  %-24s%s\n", job.id, marker, "Done", doneCmd);
-                }
-            }
-            
-            // Reap (remove) jobs that are no longer running from the tracking list
-            backgroundJobs.removeIf(job -> !job.process.isAlive());
+            // Uses the shared reaping mechanism, but requests it to also print active jobs
+            reapAndPrintJobs(out, true);
         }
         return true;
     }
