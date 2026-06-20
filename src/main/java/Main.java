@@ -60,7 +60,7 @@ public class Main {
 
         Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd");
 
-        // Test if the terminal actually accepts the raw mode command by explicitly targeting /dev/tty
+        // Dynamically detect if we are running in an interactive terminal by testing standard input
         boolean isInteractive = enableRawMode();
         if (isInteractive) {
             disableRawMode(); // Reset it until we enter the loop
@@ -303,26 +303,25 @@ public class Main {
     }
 
     /**
-     * Executes a terminal mode command. Explicitly targets /dev/tty so it succeeds
-     * even if Java's standard input is a pipe, and silences output so test logs remain clean.
+     * Reconfigures the terminal to raw mode. INHERITs standard input to safely fail 
+     * if the test runner is piping input instead of allocating a true PTY.
      */
-    private static boolean setTerminal(String mode) {
+    private static boolean enableRawMode() {
         try {
-            ProcessBuilder pb = new ProcessBuilder("sh", "-c", mode + " < /dev/tty");
-            pb.redirectError(ProcessBuilder.Redirect.DISCARD);
-            pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
+            ProcessBuilder pb = new ProcessBuilder("sh", "-c", "stty raw -echo 2>/dev/null");
+            pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
             return pb.start().waitFor() == 0;
         } catch (Exception e) {
             return false;
         }
     }
 
-    private static boolean enableRawMode() {
-        return setTerminal("stty raw -echo");
-    }
-
     private static void disableRawMode() {
-        setTerminal("stty sane"); 
+        try {
+            ProcessBuilder pb = new ProcessBuilder("sh", "-c", "stty sane 2>/dev/null");
+            pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+            pb.start().waitFor();
+        } catch (Exception e) {}
     }
 
     /**
