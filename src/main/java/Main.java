@@ -14,8 +14,21 @@ import java.util.Set;
 
 public class Main {
     
-    // Global tracker for background job numbers
+    // Global trackers for background jobs
     static int nextJobId = 1;
+    static List<Job> backgroundJobs = new ArrayList<>();
+
+    static class Job {
+        int id;
+        Process process;
+        String cmd;
+
+        public Job(int id, Process process, String cmd) {
+            this.id = id;
+            this.process = process;
+            this.cmd = cmd;
+        }
+    }
 
     static class Command {
         List<String> args;
@@ -275,8 +288,8 @@ public class Main {
                         if (endExt == cmds.size() && runInBackground) {
                             int jobId = nextJobId++;
                             System.out.println("[" + jobId + "] " + last.pid());
-                            // We explicitly DO NOT call .waitFor(), letting the background process execute
-                            // concurrently while maintaining its INHERIT stdout/stderr bindings.
+                            // Store the background job details (using the original unparsed input string)
+                            backgroundJobs.add(new Job(jobId, last, input.trim()));
                         } else {
                             // Foreground execution: Wait for the LAST process in this contiguous block to finish
                             last.waitFor();
@@ -344,7 +357,13 @@ public class Main {
                 }
             }
         } else if (command.equals("jobs")) {
-            // Do nothing, produces no output as per stage requirements
+            // Check list for living jobs and format string to match standard pad specifications.
+            // %-24s formats the word "Running" left-aligned into a 24-character wide buffer
+            for (Job job : backgroundJobs) {
+                if (job.process.isAlive()) {
+                    out.printf("[%d]+  %-24s%s\n", job.id, "Running", job.cmd);
+                }
+            }
         }
         return true;
     }
