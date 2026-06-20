@@ -14,6 +14,9 @@ import java.util.Set;
 
 public class Main {
     
+    // Global tracker for background job numbers
+    static int nextJobId = 1;
+
     static class Command {
         List<String> args;
         boolean isBuiltin;
@@ -51,7 +54,6 @@ public class Main {
                 }
             }
             if (!this.args.isEmpty()) {
-                // ADDED 'jobs' HERE
                 this.isBuiltin = Set.of("echo", "exit", "type", "pwd", "cd", "jobs").contains(this.args.get(0));
             }
         }
@@ -59,7 +61,6 @@ public class Main {
 
     public static void main(String[] args) throws Exception {
 
-        // ADDED 'jobs' HERE
         Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd", "jobs");
 
         // Dynamically detect if we are running in an interactive terminal by testing standard input
@@ -100,6 +101,20 @@ public class Main {
             if (pipelineArgs.isEmpty() || pipelineArgs.get(0).isEmpty()) {
                 continue;
             }
+
+            // --- CHUNK: BACKGROUND JOB DETECTION ---
+            boolean runInBackground = false;
+            List<String> lastPa = pipelineArgs.get(pipelineArgs.size() - 1);
+            if (!lastPa.isEmpty() && lastPa.get(lastPa.size() - 1).equals("&")) {
+                runInBackground = true;
+                lastPa.remove(lastPa.size() - 1);
+                // If removing '&' leaves the last command empty (e.g. `ls | &`), drop the empty list
+                if (lastPa.isEmpty()) {
+                    pipelineArgs.remove(pipelineArgs.size() - 1);
+                }
+            }
+
+            if (pipelineArgs.isEmpty()) continue;
 
             List<Command> cmds = new ArrayList<>();
             for (List<String> pa : pipelineArgs) {
@@ -153,6 +168,12 @@ public class Main {
 
                     if (outStream != System.out) outStream.close();
                     if (errStream != System.err) errStream.close();
+
+                    // If a built-in was explicitly told to run in the background as the final pipeline command
+                    if (i == cmds.size() - 1 && runInBackground) {
+                        int jobId = nextJobId++;
+                        System.out.println("[" + jobId + "] " + ProcessHandle.current().pid());
+                    }
 
                     if (!shellRunning) {
                         break;
@@ -246,9 +267,17 @@ public class Main {
                             first.getOutputStream().close();
                         }
 
-                        // Wait for the LAST process in this contiguous block to finish
+                        // The last process in this OS-level pipeline
                         Process last = processes.get(processes.size() - 1);
-                        last.waitFor();
+                        
+                        // If this external block is the absolute end of the shell's pipeline AND & was provided
+                        if (endExt == cmds.size() && runInBackground) {
+                            int jobId = nextJobId++;
+                            System.out.println("[" + jobId + "] " + last.pid());
+                        } else {
+                            // Foreground execution: Wait for the LAST process in this contiguous block to finish
+                            last.waitFor();
+                        }
                         
                         builtinOutput = null; // External block has fully consumed the pipeline input
                     } catch (Exception e) {
@@ -312,7 +341,6 @@ public class Main {
                 }
             }
         } else if (command.equals("jobs")) {
-            // ADDED 'jobs' EMPTY IMPLEMENTATION HERE
             // Do nothing, produces no output as per stage requirements
         }
         return true;
