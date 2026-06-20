@@ -51,14 +51,16 @@ public class Main {
                 }
             }
             if (!this.args.isEmpty()) {
-                this.isBuiltin = Set.of("echo", "exit", "type", "pwd", "cd").contains(this.args.get(0));
+                // ADDED 'jobs' HERE
+                this.isBuiltin = Set.of("echo", "exit", "type", "pwd", "cd", "jobs").contains(this.args.get(0));
             }
         }
     }
 
     public static void main(String[] args) throws Exception {
 
-        Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd");
+        // ADDED 'jobs' HERE
+        Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd", "jobs");
 
         // Dynamically detect if we are running in an interactive terminal by testing standard input
         boolean isInteractive = enableRawMode();
@@ -309,6 +311,9 @@ public class Main {
                     }
                 }
             }
+        } else if (command.equals("jobs")) {
+            // ADDED 'jobs' EMPTY IMPLEMENTATION HERE
+            // Do nothing, produces no output as per stage requirements
         }
         return true;
     }
