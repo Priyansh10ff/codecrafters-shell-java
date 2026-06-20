@@ -108,7 +108,7 @@ public class Main {
             if (!lastPa.isEmpty() && lastPa.get(lastPa.size() - 1).equals("&")) {
                 runInBackground = true;
                 lastPa.remove(lastPa.size() - 1);
-                // If removing '&' leaves the last command empty (e.g. `ls | &`), drop the empty list
+                // If removing '&' leaves the last command empty, drop the empty list entirely
                 if (lastPa.isEmpty()) {
                     pipelineArgs.remove(pipelineArgs.size() - 1);
                 }
@@ -214,7 +214,7 @@ public class Main {
                         ProcessBuilder pb = new ProcessBuilder(eCmd.args);
                         pb.directory(new File(System.getProperty("user.dir")));
 
-                        // Handle stderr
+                        // Handle stderr: Naturally inherits the shell's stderr allowing background errors to print.
                         if (eCmd.stderrFile != null) {
                             File f = new File(eCmd.stderrFile);
                             if (f.getParentFile() != null) f.getParentFile().mkdirs();
@@ -223,7 +223,8 @@ public class Main {
                             pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                         }
 
-                        // Handle stdout linking
+                        // Handle stdout: The final external command naturally inherits the shell's stdout.
+                        // Background processes will use this exact inheritance to interleave output in the terminal.
                         if (eCmd.stdoutFile != null) {
                             File f = new File(eCmd.stdoutFile);
                             if (f.getParentFile() != null) f.getParentFile().mkdirs();
@@ -274,6 +275,8 @@ public class Main {
                         if (endExt == cmds.size() && runInBackground) {
                             int jobId = nextJobId++;
                             System.out.println("[" + jobId + "] " + last.pid());
+                            // We explicitly DO NOT call .waitFor(), letting the background process execute
+                            // concurrently while maintaining its INHERIT stdout/stderr bindings.
                         } else {
                             // Foreground execution: Wait for the LAST process in this contiguous block to finish
                             last.waitFor();
