@@ -15,7 +15,6 @@ import java.util.Set;
 public class Main {
     
     // Global trackers for background jobs
-    static int nextJobId = 1;
     static List<Job> backgroundJobs = new ArrayList<>();
 
     static class Job {
@@ -190,7 +189,7 @@ public class Main {
 
                     // If a built-in was explicitly told to run in the background as the final pipeline command
                     if (i == cmds.size() - 1 && runInBackground) {
-                        int jobId = nextJobId++;
+                        int jobId = getNextJobId();
                         System.out.println("[" + jobId + "] " + ProcessHandle.current().pid());
                     }
 
@@ -292,7 +291,7 @@ public class Main {
                         
                         // If this external block is the absolute end of the shell's pipeline AND & was provided
                         if (endExt == cmds.size() && runInBackground) {
-                            int jobId = nextJobId++;
+                            int jobId = getNextJobId();
                             System.out.println("[" + jobId + "] " + last.pid());
                             // Store the background job details (using the original unparsed input string)
                             backgroundJobs.add(new Job(jobId, last, input.trim()));
@@ -312,6 +311,23 @@ public class Main {
                 break;
             }
         }
+    }
+
+    /**
+     * Calculates the next available Job ID sequentially.
+     * Starts at 1 if the table is empty, otherwise finds the max ID and adds 1.
+     */
+    private static int getNextJobId() {
+        if (backgroundJobs.isEmpty()) {
+            return 1;
+        }
+        int maxId = 0;
+        for (Job job : backgroundJobs) {
+            if (job.id > maxId) {
+                maxId = job.id;
+            }
+        }
+        return maxId + 1;
     }
 
     /**
