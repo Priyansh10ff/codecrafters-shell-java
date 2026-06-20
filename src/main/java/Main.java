@@ -73,7 +73,6 @@ public class Main {
             
             if (isInteractive) {
                 // Enable raw mode BEFORE printing the prompt to prevent the OS from auto-echoing
-                // the automated test runner's lightning-fast input.
                 enableRawMode();
                 try {
                     System.out.print("$ ");
@@ -185,7 +184,7 @@ public class Main {
                         ProcessBuilder pb = new ProcessBuilder(eCmd.args);
                         pb.directory(new File(System.getProperty("user.dir")));
 
-                        // Handle stderror
+                        // Handle stderr
                         if (eCmd.stderrFile != null) {
                             File f = new File(eCmd.stderrFile);
                             if (f.getParentFile() != null) f.getParentFile().mkdirs();
@@ -228,10 +227,13 @@ public class Main {
                     try {
                         List<Process> processes = ProcessBuilder.startPipeline(pbs);
 
-                        // If preceded by a built-in, feed its captured output into the first external process's stdin
-                        if (startExt > 0 && builtinOutput != null) {
+                        // If preceded by a built-in, manage the link to the external block's stdin
+                        if (startExt > 0) {
                             Process first = processes.get(0);
-                            first.getOutputStream().write(builtinOutput);
+                            if (builtinOutput != null) {
+                                first.getOutputStream().write(builtinOutput);
+                            }
+                            // CRITICAL FIX: Always close the stream to prevent external processes from waiting indefinitely
                             first.getOutputStream().close();
                         }
 
@@ -304,10 +306,6 @@ public class Main {
         return true;
     }
 
-    /**
-     * Reconfigures the terminal to raw mode. INHERITs standard input to safely fail 
-     * if the test runner is piping input instead of allocating a true PTY.
-     */
     private static boolean enableRawMode() {
         try {
             ProcessBuilder pb = new ProcessBuilder("sh", "-c", "stty raw -echo 2>/dev/null");
@@ -326,9 +324,6 @@ public class Main {
         } catch (Exception e) {}
     }
 
-    /**
-     * Finds the longest common prefix among a set of strings.
-     */
     private static String findLongestCommonPrefix(Set<String> strings) {
         if (strings == null || strings.isEmpty()) return "";
         
@@ -342,53 +337,43 @@ public class Main {
         return prefix;
     }
 
-    /**
-     * Reads a line from standard input byte-by-byte. Because the terminal is in raw mode,
-     * we manually handle character echoing, Enter (\r\n), backspaces, and tab autocompletion.
-     */
     private static String readLineWithAutocomplete(Set<String> builtins) throws Exception {
         StringBuilder inputBuffer = new StringBuilder();
-        int tabCount = 0; // State variable to track consecutive tabs
+        int tabCount = 0; 
         
         while (true) {
             int b = System.in.read();
-            if (b < 0) { // EOF
+            if (b < 0) { 
                 return inputBuffer.length() > 0 ? inputBuffer.toString() : null;
             }
             
             char c = (char) b;
 
             if (c == '\n' || c == '\r') {
-                tabCount = 0; // Reset
+                tabCount = 0; 
                 System.out.print("\r\n");
                 System.out.flush();
                 return inputBuffer.toString();
             } else if (c == '\t') {
                 String current = inputBuffer.toString();
-                
-                // If the user is already typing arguments, handle file/directory completion
                 int lastSpaceIndex = current.lastIndexOf(' ');
                 if (lastSpaceIndex >= 0) {
                     String pathArg = current.substring(lastSpaceIndex + 1);
-                    
                     File searchDir;
                     String prefix;
                     
                     int lastSlashIndex = pathArg.lastIndexOf('/');
                     if (lastSlashIndex >= 0) {
-                        // Includes nested directories
-                        String baseDirPath = pathArg.substring(0, lastSlashIndex + 1); // e.g., "path/to/"
-                        prefix = pathArg.substring(lastSlashIndex + 1); // e.g., "f"
-                        
+                        String baseDirPath = pathArg.substring(0, lastSlashIndex + 1);
+                        prefix = pathArg.substring(lastSlashIndex + 1);
                         Path currentPath = Paths.get(System.getProperty("user.dir"));
                         searchDir = currentPath.resolve(baseDirPath).toFile();
                     } else {
-                        // Current directory only
                         prefix = pathArg;
                         searchDir = new File(System.getProperty("user.dir"));
                     }
                     
-                    List<File> matches = new ArrayList<>(); // Store File objects to check isDirectory later
+                    List<File> matches = new ArrayList<>();
                     if (searchDir.exists() && searchDir.isDirectory()) {
                         File[] files = searchDir.listFiles();
                         if (files != null) {
@@ -401,14 +386,10 @@ public class Main {
                     }
                     
                     if (matches.size() == 1) {
-                        tabCount = 0; // Reset for single match completions
+                        tabCount = 0;
                         File match = matches.get(0);
                         String matchName = match.getName();
-                        
-                        // Append a slash for directories, or a space for normal files
                         String suffix = match.isDirectory() ? "/" : " ";
-                        
-                        // The completion is just the missing remainder of the filename + the suffix
                         String completion = matchName.substring(prefix.length()) + suffix;
                         System.out.print(completion);
                         System.out.flush();
@@ -429,53 +410,38 @@ public class Main {
                         String lcp = findLongestCommonPrefix(rawNames);
 
                         if (lcp.length() > prefix.length()) {
-                            // We can advance the prefix further. Complete it without appending a space.
                             String completion = lcp.substring(prefix.length());
                             System.out.print(completion);
                             System.out.flush();
                             inputBuffer.append(completion);
-                            tabCount = 0; // Reset because we made progress
+                            tabCount = 0;
                         } else {
-                            // Can't advance the prefix. Handle double-tab logic.
                             tabCount++; 
-                            
                             if (tabCount == 1) {
-                                // First tab: Ring the bell
                                 System.out.print("\007"); 
                                 System.out.flush();
                             } else if (tabCount >= 2) {
-                                // Second tab: Print matches
                                 System.out.print("\r\n");
-                                
-                                Collections.sort(displayNames); // Alphabetical sort
-                                
-                                // Print separated by two spaces
+                                Collections.sort(displayNames);
                                 System.out.print(String.join("  ", displayNames) + "\r\n");
-                                
-                                // Reprint the prompt and the current buffer
                                 System.out.print("$ " + current);
                                 System.out.flush();
-                                
-                                tabCount = 0; // Reset so the next tab rings the bell again
+                                tabCount = 0;
                             }
                         }
                     } else {
-                        // 0 matches (or ambiguous for now) -> Ring the bell, don't modify input
-                        tabCount = 0; // Reset
+                        tabCount = 0;
                         System.out.print("\007"); 
                         System.out.flush();
                     }
                 } else {
                     Set<String> matches = new HashSet<>();
-                    
-                    // 1. Check all built-in commands
                     for (String t : builtins) {
                         if (t.startsWith(current)) {
                             matches.add(t);
                         }
                     }
                     
-                    // 2. Check all executables in PATH
                     String pathEnv = System.getenv("PATH");
                     if (pathEnv != null) {
                         String[] paths = pathEnv.split(File.pathSeparator);
@@ -494,9 +460,8 @@ public class Main {
                         }
                     }
                     
-                    // 3. Handle Autocomplete logic based on matches
                     if (matches.size() == 1) {
-                        tabCount = 0; // Reset
+                        tabCount = 0;
                         String match = matches.iterator().next();
                         String completion = match.substring(current.length()) + " ";
                         System.out.print(completion);
@@ -504,55 +469,42 @@ public class Main {
                         inputBuffer.append(completion);
                     } else if (matches.size() > 1) {
                         String lcp = findLongestCommonPrefix(matches);
-                        
                         if (lcp.length() > current.length()) {
-                            // We can advance the prefix further. Complete it without appending a space.
                             String completion = lcp.substring(current.length());
                             System.out.print(completion);
                             System.out.flush();
                             inputBuffer.append(completion);
-                            tabCount = 0; // Reset because we made progress
+                            tabCount = 0;
                         } else {
-                            // Can't advance the prefix. Handle double-tab logic.
                             tabCount++; 
-                            
                             if (tabCount == 1) {
-                                // First tab: Ring the bell
                                 System.out.print("\007"); 
                                 System.out.flush();
                             } else if (tabCount >= 2) {
-                                // Second tab: Print matches
                                 System.out.print("\r\n");
-                                
                                 List<String> sortedMatches = new ArrayList<>(matches);
-                                Collections.sort(sortedMatches); // Alphabetical sort
-                                
-                                // Print separated by two spaces
+                                Collections.sort(sortedMatches);
                                 System.out.print(String.join("  ", sortedMatches) + "\r\n");
-                                
-                                // Reprint the prompt and the current buffer
                                 System.out.print("$ " + current);
                                 System.out.flush();
-                                
-                                tabCount = 0; // Reset so the next tab rings the bell again
+                                tabCount = 0;
                             }
                         }
                     } else {
-                        // Ambiguous or no match: Ring the bell
-                        tabCount = 0; // Reset
+                        tabCount = 0;
                         System.out.print("\007"); 
                         System.out.flush();
                     }
                 }
-            } else if (b == 127 || b == 8) { // Backspace or DEL
-                tabCount = 0; // Reset
+            } else if (b == 127 || b == 8) {
+                tabCount = 0;
                 if (inputBuffer.length() > 0) {
                     inputBuffer.deleteCharAt(inputBuffer.length() - 1);
                     System.out.print("\b \b");
                     System.out.flush();
                 }
-            } else if (b >= 32 && b <= 126) { // Printable characters
-                tabCount = 0; // Reset
+            } else if (b >= 32 && b <= 126) {
+                tabCount = 0;
                 inputBuffer.append(c);
                 System.out.print(c);
                 System.out.flush();
@@ -560,11 +512,6 @@ public class Main {
         }
     }
 
-    /**
-     * Parses the raw input string into a list of arguments for a pipeline.
-     * Handles single/double quotes, spaces, tabs, and specific backslash escapes.
-     * It splits into multiple commands whenever an unquoted '|' is encountered.
-     */
     private static List<List<String>> parsePipeline(String input) {
         List<List<String>> pipeline = new ArrayList<>();
         List<String> currentCommandArgs = new ArrayList<>();
@@ -576,7 +523,6 @@ public class Main {
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
-            // Handle backslash escaping OUTSIDE of quotes
             if (!inSingleQuotes && !inDoubleQuotes && c == '\\') {
                 if (i + 1 < input.length()) {
                     currentArg.append(input.charAt(i + 1));
@@ -586,7 +532,6 @@ public class Main {
                 continue;
             }
 
-            // Handle backslash escaping INSIDE double quotes
             if (inDoubleQuotes && c == '\\') {
                 if (i + 1 < input.length()) {
                     char nextChar = input.charAt(i + 1);
@@ -610,7 +555,6 @@ public class Main {
                 inDoubleQuotes = !inDoubleQuotes;
                 inArg = true;
             } else if (c == '|' && !inSingleQuotes && !inDoubleQuotes) {
-                // Pipeline operator hit
                 if (inArg) {
                     currentCommandArgs.add(currentArg.toString());
                     currentArg.setLength(0);
@@ -634,7 +578,6 @@ public class Main {
             currentCommandArgs.add(currentArg.toString());
         }
         
-        // Always push the final command segment (ignores trailing empty pipes automatically)
         if (!currentCommandArgs.isEmpty() || pipeline.isEmpty()) {
             pipeline.add(currentCommandArgs);
         }
@@ -642,9 +585,6 @@ public class Main {
         return pipeline;
     }
 
-    /**
-     * Helper method to search for an executable in the system PATH.
-     */
     private static String findInPath(String command) {
         String pathEnv = System.getenv("PATH");
         if (pathEnv == null) {
