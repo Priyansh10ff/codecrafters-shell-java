@@ -317,7 +317,7 @@ public class Main {
                         System.out.flush();
                         inputBuffer.append(completion);
                     } else {
-                        // Ambiguous or no match: Ring the bell
+                        // 0 matches (or ambiguous for now) -> Ring the bell, don't modify input
                         System.out.print("\007"); 
                         System.out.flush();
                     }
