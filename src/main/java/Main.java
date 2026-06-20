@@ -269,7 +269,7 @@ public class Main {
             } else if (c == '\t') {
                 String current = inputBuffer.toString();
                 
-                // If the user is already typing arguments, handle file completion
+                // If the user is already typing arguments, handle file/directory completion
                 int lastSpaceIndex = current.lastIndexOf(' ');
                 if (lastSpaceIndex >= 0) {
                     tabCount = 0; // Reset for single file completions
@@ -292,22 +292,27 @@ public class Main {
                         searchDir = new File(System.getProperty("user.dir"));
                     }
                     
-                    List<String> matches = new ArrayList<>();
+                    List<File> matches = new ArrayList<>(); // Store File objects to check isDirectory later
                     if (searchDir.exists() && searchDir.isDirectory()) {
                         File[] files = searchDir.listFiles();
                         if (files != null) {
                             for (File f : files) {
                                 if (f.getName().startsWith(prefix)) {
-                                    matches.add(f.getName());
+                                    matches.add(f);
                                 }
                             }
                         }
                     }
                     
                     if (matches.size() == 1) {
-                        String match = matches.get(0);
-                        // The completion is just the missing remainder of the filename
-                        String completion = match.substring(prefix.length()) + " ";
+                        File match = matches.get(0);
+                        String matchName = match.getName();
+                        
+                        // Append a slash for directories, or a space for normal files
+                        String suffix = match.isDirectory() ? "/" : " ";
+                        
+                        // The completion is just the missing remainder of the filename + the suffix
+                        String completion = matchName.substring(prefix.length()) + suffix;
                         System.out.print(completion);
                         System.out.flush();
                         inputBuffer.append(completion);
