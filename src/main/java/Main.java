@@ -272,23 +272,41 @@ public class Main {
                 // If the user is already typing arguments, handle file completion
                 int lastSpaceIndex = current.lastIndexOf(' ');
                 if (lastSpaceIndex >= 0) {
-                    tabCount = 0; // Reset for now since we're only handling single file completions in this stage
-                    String prefix = current.substring(lastSpaceIndex + 1);
+                    tabCount = 0; // Reset for single file completions
+                    String pathArg = current.substring(lastSpaceIndex + 1);
                     
-                    File currentDir = new File(System.getProperty("user.dir"));
-                    File[] files = currentDir.listFiles();
+                    File searchDir;
+                    String prefix;
+                    
+                    int lastSlashIndex = pathArg.lastIndexOf('/');
+                    if (lastSlashIndex >= 0) {
+                        // Includes nested directories
+                        String baseDirPath = pathArg.substring(0, lastSlashIndex + 1); // e.g., "path/to/"
+                        prefix = pathArg.substring(lastSlashIndex + 1); // e.g., "f"
+                        
+                        Path currentPath = Paths.get(System.getProperty("user.dir"));
+                        searchDir = currentPath.resolve(baseDirPath).toFile();
+                    } else {
+                        // Current directory only
+                        prefix = pathArg;
+                        searchDir = new File(System.getProperty("user.dir"));
+                    }
+                    
                     List<String> matches = new ArrayList<>();
-                    
-                    if (files != null) {
-                        for (File f : files) {
-                            if (f.getName().startsWith(prefix)) {
-                                matches.add(f.getName());
+                    if (searchDir.exists() && searchDir.isDirectory()) {
+                        File[] files = searchDir.listFiles();
+                        if (files != null) {
+                            for (File f : files) {
+                                if (f.getName().startsWith(prefix)) {
+                                    matches.add(f.getName());
+                                }
                             }
                         }
                     }
                     
                     if (matches.size() == 1) {
                         String match = matches.get(0);
+                        // The completion is just the missing remainder of the filename
                         String completion = match.substring(prefix.length()) + " ";
                         System.out.print(completion);
                         System.out.flush();
