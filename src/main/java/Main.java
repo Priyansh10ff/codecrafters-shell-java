@@ -357,12 +357,27 @@ public class Main {
                 }
             }
         } else if (command.equals("jobs")) {
-            // Check list for living jobs and format string to match standard pad specifications.
-            // %-24s formats the word "Running" left-aligned into a 24-character wide buffer
+            // First, filter down to only jobs that are still currently running
+            List<Job> activeJobs = new ArrayList<>();
             for (Job job : backgroundJobs) {
                 if (job.process.isAlive()) {
-                    out.printf("[%d]+  %-24s%s\n", job.id, "Running", job.cmd);
+                    activeJobs.add(job);
                 }
+            }
+            
+            // Now, assign markers based on their relative position in the active list
+            for (int k = 0; k < activeJobs.size(); k++) {
+                Job job = activeJobs.get(k);
+                char marker = ' ';
+                
+                if (k == activeJobs.size() - 1) {
+                    marker = '+';
+                } else if (k == activeJobs.size() - 2) {
+                    marker = '-';
+                }
+                
+                // Print using the dynamic marker character
+                out.printf("[%d]%c  %-24s%s\n", job.id, marker, "Running", job.cmd);
             }
         }
         return true;
