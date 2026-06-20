@@ -69,15 +69,15 @@ public class Main {
         Scanner scanner = isInteractive ? null : new Scanner(System.in);
 
         while (true) {
-            System.out.print("$ ");
-            System.out.flush(); 
-            
             String input;
             
             if (isInteractive) {
-                // We have a real terminal that accepts raw mode, handle autocomplete
+                // Enable raw mode BEFORE printing the prompt to prevent the OS from auto-echoing
+                // the automated test runner's lightning-fast input.
                 enableRawMode();
                 try {
+                    System.out.print("$ ");
+                    System.out.flush(); 
                     input = readLineWithAutocomplete(builtins);
                 } finally {
                     // Always restore the terminal before executing commands
@@ -85,6 +85,8 @@ public class Main {
                 }
             } else {
                 // Input is piped or stty failed. Read the line normally using Scanner.
+                System.out.print("$ ");
+                System.out.flush(); 
                 input = scanner.hasNextLine() ? scanner.nextLine() : null;
             }
 
